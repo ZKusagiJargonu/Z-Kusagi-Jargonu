@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Z Kuşağı Jargon Yarışması - Ali</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+/* (stil aynen korunuyor) */
+body{margin:0;font-family:Arial, sans-serif;background:linear-gradient(to bottom,#2c3e50,#4ca1af);color:#fff;text-align:center;-webkit-font-smoothing:antialiased}
+h1{margin:10px 0;font-size:36px;text-shadow:0 0 10px #fff}
+#game-container{background:rgba(255,255,255,0.05);border-radius:15px;padding:20px;max-width:800px;margin:20px auto;box-shadow:0 0 20px rgba(255,255,255,0.2);position:relative;z-index:1}
+#spotlight{position:absolute;width:120px;height:160px;top:-20px;left:50%;transform:translateX(-50%);background:radial-gradient(circle,rgba(255,255,150,0.45),transparent 60%);border-radius:50%;pointer-events:none;z-index:0}
+#question{font-size:24px;margin:20px 0;z-index:2;position:relative}
+#answers{display:flex;flex-direction:column;gap:10px;z-index:2;position:relative;padding-bottom:10px}
+.answer-btn{display:block;padding:14px 12px;font-size:16px;border-radius:10px;border:none;background:#4caf50;color:#fff;cursor:pointer;transition:transform .12s}
+.answer-btn:hover{transform:scale(1.02)}
+.answer-btn:disabled,.answer-btn.disabled{background:#777;color:#ddd;cursor:not-allowed}
+#joker-buttons{display:flex;gap:8px;justify-content:center;margin:12px 0;z-index:2;position:relative}
+.joker-btn{flex:1;padding:10px;border-radius:8px;border:none;background:#ff9800;color:#111;font-weight:700;cursor:pointer}
+.joker-btn:disabled{background:#555;color:#ccc;cursor:not-allowed}
+#score{margin-top:8px;font-size:18px}
+table{margin:18px auto;border-collapse:collapse;width:90%}
+th,td{padding:8px;border:1px solid #999;text-align:center}
+th{background:#333;color:#fff}
+.current{background:#ffeb3b;color:#000}
+.correct{background:#4caf50;color:#fff}
+#audience{position:relative;height:70px;margin-top:14px;z-index:1}
+.crowd{display:inline-block;width:8px;height:40px;margin:0 2px;background:#000;animation:bounce 1s infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+#overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background-color:#071428;color:#fff;z-index:9999}
+#overlay .card{background:#0b2940;padding:28px;border-radius:12px;max-width:480px;width:90%;text-align:center}
+#overlay h2{margin:0 0 12px;font-size:26px}
+#overlay p{margin:0 0 18px;font-size:18px}
+.overlay-btn{padding:12px 18px;border-radius:8px;border:none;background:#4caf50;color:#fff;font-weight:700;cursor:pointer}
+@media(max-width:480px){h1{font-size:24px}.answer-btn{font-size:15px;padding:12px}}
+</style>
+</head>
+<body>
+<h1>Z Kuşağı Jargon Yarışması</h1>
+<div id="game-container">
+  <div id="spotlight" aria-hidden="true"></div>
+  <div id="question">...</div>
+  <div id="answers"></div>
+  <div id="joker-buttons">
+    <button id="x2-btn" class="joker-btn">X2</button>
+    <button id="elim-btn" class="joker-btn">:2</button>
+    <button id="reveal-btn" class="joker-btn">Doğruyu Göster</button>
+  </div>
+  <div id="score">Puan: 0</div>
+  <table><thead><tr><th>Soru</th><th>Puan</th></tr></thead><tbody id="progress-table"></tbody></table>
+  <div id="audience"></div>
+</div>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="card">
+    <h2 id="overlay-title">Başlık</h2>
+    <p id="overlay-text">Mesaj</p>
+    <div><button id="overlay-restart" class="overlay-btn">Baştan Başla</button></div>
+  </div>
+</div>
+
+<audio id="correct-sound"><source src="https://freesound.org/data/previews/320/320654_5260873-lq.mp3" type="audio/mpeg"></audio>
+<audio id="wrong-sound"><source src="https://freesound.org/data/previews/82/82596_102265-lq.mp3" type="audio/mpeg"></audio>
+
+<script>
+const pairs=[
+  {term:"Bae",meaning:"Sevgili (Before Anyone Else)"},{term:"Baitlemek",meaning:"Bilerek tuzağa çekmek"},
+  {term:"Baya",meaning:"Oldukça, çok"},{term:"Bench yapmak",meaning:"Yedekte bekletmek"},
+  {term:"Beyin yakmak",meaning:"Çok düşündürmek"},{term:"Bff",meaning:"En iyi arkadaş"},
+  {term:"AFK",meaning:"Ekrandan uzakta olmak"},{term:"Akım",meaning:"Sosyal medyada trend"},
+  {term:"Altın vuruş",meaning:"Büyük etki yapan son hamle"},{term:"Anon",meaning:"Anonim kişi"},
+  {term:"Askıda bırakmak",meaning:"Cevap vermeyip konuşmayı kesmek"},{term:"Aynen",meaning:"Onaylamak"},
+  {term:"Ayfoncu",meaning:"iPhone kullanıcısı (alay)"},{term:"Ayvayı yemek",meaning:"Başına iş açmak"},
+  {term:"Fake",meaning:"Sahte"},{term:"Flex",meaning:"Gösteriş yapmak"},
+  {term:"FOMO",meaning:"Bir şeyi kaçırma korkusu"},{term:"Gaza gelmek",meaning:"Motive olmak"},
+  {term:"Goygoy",meaning:"Boş muhabbet"},{term:"Ghosting",meaning:"Aniden iletişimi kesmek"},
+  {term:"Glow up",meaning:"Olumlu değişim geçirmek"},{term:"Gamer",meaning:"Oyun tutkunu"},
+  {term:"Hadi bee",meaning:"Şaşırma ifadesi"},{term:"Haklamak",meaning:"Birini yenmek"},
+  {term:"Havalı",meaning:"Etkileyici"},{term:"İçerik kasmak",meaning:"Sürekli paylaşım yaparak görünür olmak"},
+  {term:"İfşa",meaning:"Gizli bilgiyi açığa vurmak"},{term:"Influencer",meaning:"Takipçileri etkileyen kişi"},
+  {term:"İkonik",meaning:"Dikkat çekici, unutulmaz"},{term:"Jilet gibi",meaning:"Kusursuz, şık"},
+  {term:"Kanka",meaning:"Yakın arkadaş"},{term:"Kapak",meaning:"Ağır cevap"},
+  {term:"Kasmak",meaning:"Aşırı çabalamak"},{term:"Like",meaning:"Beğeni"},
+  {term:"Lol",meaning:"Gülme ifadesi"},{term:"Lag",meaning:"Gecikme, donma"},
+  {term:"Meme",meaning:"İnternet esprisi"},{term:"Mood",meaning:"Ruh hali"},
+  {term:"Noob",meaning:"Acemi"},{term:"N’aber",meaning:"Ne haber?"},
+  {term:"Oha",meaning:"Aşırı şaşkınlık"},{term:"Online",meaning:"Çevrimiçi"},
+  {term:"Op",meaning:"Çok güçlü (overpowered)"},{term:"Post",meaning:"Sosyal medya paylaşımı"},
+  {term:"Reis",meaning:"Samimi hitap, lider"},{term:"Random",meaning:"Rastgele"},
+  {term:"Roast",meaning:"Esprili şekilde eleştirmek"},{term:"Spam",meaning:"Gereksiz mesajlar"},
+  {term:"Sallamak",meaning:"Uydurmak, atmak"},{term:"Stalklamak",meaning:"Gizlice takip etmek"},
+  {term:"Troll",meaning:"Kışkırtıcı kişi"},{term:"Takılmak",meaning:"Vakit geçirmek"},
+  {term:"Ulan",meaning:"Samimi/kızgın hitap"},{term:"Vibe",meaning:"Ortam hissi"},
+  {term:"Viral",meaning:"Hızla yayılmak"},{term:"Yallah",meaning:"Haydi, git"},
+  {term:"Yeet",meaning:"Fırlatmak, atmak"},{term:"Yıkılmak",meaning:"Çok üzülmek veya hayran olmak"},
+  {term:"Zort",meaning:"Ters gitmek"},{term:"Zombi gibi",meaning:"Uykusuz, bitkin"}
+];
+
+// soru havuzu oluştur
+function shuffle(a){return a.slice().sort(()=>Math.random()-0.5);}
+const questionPool=pairs.map(p=>{
+  const wrongs=shuffle(pairs.map(x=>x.meaning).filter(m=>m!==p.meaning)).slice(0,3);
+  const opts=shuffle([p.meaning,...wrongs]);
+  return{q:p.term,options:opts,answer:opts.indexOf(p.meaning),points:10};
+});
+
+let questions=[],current=0,score=0,x2Used=false,x2Active=false,elimUsed=false,revealUsed=false,attempts=0,maxAttempts=1;
+const qEl=document.getElementById('question'),aEl=document.getElementById('answers'),sEl=document.getElementById('score'),
+tBody=document.getElementById('progress-table'),ov=document.getElementById('overlay'),ovT=document.getElementById('overlay-title'),
+ovTx=document.getElementById('overlay-text'),ovBtn=document.getElementById('overlay-restart');
+
+function buildAudience(){const aud=document.getElementById('audience');aud.innerHTML='';for(let i=0;i<40;i++){const d=document.createElement('div');d.className='crowd';aud.appendChild(d);}}
+function buildTable(){tBody.innerHTML='';questions.forEach((q,i)=>{const tr=document.createElement('tr');tr.id='row-'+i;tr.innerHTML=`<td>${i+1}</td><td>${q.points}</td>`;tBody.appendChild(tr);});}
+function reset(){questions=shuffle(questionPool);current=0;score=0;x2Used=false;x2Active=false;elimUsed=false;revealUsed=false;attempts=0;maxAttempts=1;
+['x2-btn','elim-btn','reveal-btn'].forEach(id=>document.getElementById(id).disabled=false);
+sEl.textContent=`Puan: ${score}`;hideOv();buildTable();showQ();}
+
+function showQ(){
+ if(current>=questions.length){ovT.textContent='🎉 Tebrikler!';ovTx.textContent=`Toplam Puan: ${score}`;ovBtn.textContent='Baştan Başla';ov.style.display='flex';return;}
+ attempts=0;
+// maxAttempts normalde 1, ama eğer daha önceden X2 butonuna basıldıysa o an için 2'ye ayarlanmış olur
+ maxAttempts = x2Active ? 2 : 1;
+ // Not: x2Active burada sadece soruya atanan hak kontrolü; X2 butonuna basıldığında biz anında maxAttempts=2 yapıyoruz (aşağıda)
+ x2Active=false;
+ const q=questions[current];qEl.textContent=`"${q.q}" ne demek?`;aEl.innerHTML='';
+ q.options.forEach((opt,i)=>{const b=document.createElement('button');b.className='answer-btn';b.textContent=opt;b.dataset.i=i;b.onclick=()=>check(i,b);aEl.appendChild(b);});
+ questions.forEach((_,i)=>{const r=document.getElementById('row-'+i);if(r)r.className=i<current?'correct':i===current?'current':'';});
+}
+
+// düzeltilmiş check: X2 aktifse ilk yanlışta elenmiyorsun
+function check(i,btn){
+ const q=questions[current];
+ if(i===q.answer){
+   score+=q.points;play('correct');
+   current++;sEl.textContent=`Puan: ${score}`;setTimeout(showQ,300);
+ } else {
+   attempts++;
+   play('wrong');
+   // Eğer maxAttempts 2 ise ve henüz 1. yanlış olduysan hakkın devam ediyor
+   if(maxAttempts===2 && attempts<2){
+     // sadece o yanlış butonu devre dışı bırak
+     btn.disabled=true;
+     btn.classList.add('disabled');
+     toast('Yanlış! X2 aktif — bir hakkın daha var.');
+     // dikkat: elenmeyi engellemek için hiçbir overlay gösterilmeyecek burada
+   } else {
+     // 2. yanlış veya X2 yoksa elenme
+     ovT.textContent='😢 Elendiniz!';
+     ovTx.textContent=`Toplam Puan: ${score}`;
+     ovBtn.textContent='Baştan Başla';
+     ov.style.display='flex';
+   }
+ }
+}
+
+function play(t){try{document.getElementById(t==='correct'?'correct-sound':'wrong-sound').play();}catch{}}
+function hideOv(){ov.style.display='none';}
+ovBtn.onclick=reset;
+
+// === X2 butonunda ANINDA uygulanacak değişiklik ===
+// Burada sadece X2 ile ilgili satırlar değişti: maxAttempts anında 2 yapılıyor,
+// attempts sıfırlanıyor (kullanıcı butona sorunun ortasında da basmış olabilir),
+// x2Used işaretleniyor ve buton devre dışı bırakılıyor.
+document.getElementById('x2-btn').onclick=()=>{
+  if(x2Used) return;
+  x2Used=true;
+  x2Active=true;
+  // *** ANINDA ETKİ: mevcut soruda da 2 hak ver ***
+  maxAttempts = 2;
+  attempts = 0;
+  document.getElementById('x2-btn').disabled=true;
+  toast('X2 aktif: Bu soruda 2 deneme hakkın var!');
+};
+
+document.getElementById('elim-btn').onclick=()=>{
+  if(elimUsed) return;
+  const q=questions[current];
+  const wrongs=q.options.map((_,i)=>i).filter(i=>i!==q.answer);
+  shuffle(wrongs).slice(0,2).forEach(i=>{const b=[...aEl.children].find(x=>Number(x.dataset.i)===i);if(b){b.disabled=true;b.classList.add('disabled');}});
+  elimUsed=true;document.getElementById('elim-btn').disabled=true;toast(':2 joker kullanıldı.');
+};
+
+document.getElementById('reveal-btn').onclick=()=>{
+  if(revealUsed) return;
+  const q=questions[current];
+  toast('Doğru cevap: '+q.options[q.answer]);
+  revealUsed=true;document.getElementById('reveal-btn').disabled=true;
+};
+
+let tT;
+function toast(t){const d=document.createElement('div');d.textContent=t;Object.assign(d.style,{position:'fixed',left:'50%',transform:'translateX(-50%)',bottom:'30px',background:'rgba(0,0,0,0.75)',color:'#fff',padding:'10px 14px',borderRadius:'8px',zIndex:99999});document.body.appendChild(d);clearTimeout(tT);tT=setTimeout(()=>d.remove(),1400);}
+
+buildAudience();reset();
+</script>
+</body>
+</html>
